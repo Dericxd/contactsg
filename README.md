@@ -1,59 +1,96 @@
 # Contacts
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.0.5.
+Frontend Angular para consultar y administrar el directorio de contactos de Genia Care.
 
-## Development server
+## Funcionalidades
 
-To start a local development server, run:
+- Inicio de sesión con JWT.
+- Consulta de personal por nombre, lugar y departamento.
+- Administración de empleados y soft delete/restauración.
+- Administración de líneas telefónicas.
+- Gestión de permisos por usuario.
+- Navegación protegida por autenticación y permisos efectivos.
 
-```bash
-ng serve
-```
+## Requisitos
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- Node.js compatible con Angular 22.
+- npm 11.
+- API REST disponible en `http://localhost:3000`.
 
-## Code scaffolding
+Nota: el backend no está incluido en este repositorio.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
+## Instalación y ejecución
 
 ```bash
-ng build
+npm install
+npm start
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Abre `http://localhost:4200/`.
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Comandos disponibles:
 
 ```bash
-ng test
+npm run build
+npm test
+npm run watch
 ```
 
-## Running end-to-end tests
+## Rutas principales
 
-For end-to-end (e2e) testing, run:
+| Ruta | Función |
+| --- | --- |
+| `/` | Página de inicio |
+| `/login` | Inicio de sesión |
+| `/contacts/admin/by-staff` | Buscar personal |
+| `/contacts/admin/by-place` | Buscar por lugar |
+| `/contacts/admin/by-departments` | Buscar por departamento |
+| `/contacts/admin/by-company-line` | Listar líneas telefónicas |
+| `/contacts/admin/by-create` | Crear empleado |
+| `/contacts/admin/by-create-line` | Crear línea telefónica |
+| `/contacts/admin/permissions` | Gestionar permisos, solo administrador |
 
-```bash
-ng e2e
+Las rutas protegidas usan `authGuard`, `permissionGuard` y `adminGuard`.
+
+## Arquitectura
+
+```text
+src/app/
+  app.routes.ts          Rutas raíz
+  app.config.ts          Router y cliente HTTP
+  auth/                  Login, JWT, guards e interceptor
+  contacts/              Directorio y páginas administrativas
+  layouts/               Estructura visual principal
+  Services/              Clientes HTTP
+  interface/             Interfaces de datos
+  models/                Modelo User
+  shared/                Componentes compartidos
+  utils/                 Utilidades
+public/                  Recursos públicos
+.claude/CLAUDE.md        Instrucciones para Claude Code
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+## Backend y autenticación
 
-## Additional Resources
+La URL base actual está escrita directamente en los servicios:
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+```text
+http://localhost:3000
+```
+
+El interceptor agrega el JWT almacenado en `localStorage` a las peticiones API. La información de permisos se obtiene de `/api/me/permissions` y se conserva mediante señales en `PermissionService`.
+
+Al cambiar la URL del backend se deben actualizar primero los servicios o, preferiblemente, introducir una configuración central de entorno.
+
+## Convenciones de desarrollo
+
+- Angular standalone; no usar NgModules.
+- Signals y `computed()` para estado derivado.
+- `inject()` para dependencias.
+- Reactive Forms o Signal Forms.
+- Control flow nativo de Angular.
+- TypeScript estricto, sin `any`.
+- Tailwind CSS y DaisyUI.
+- Componentes pequeños y una responsabilidad por archivo.
+
+Consulta `.claude/CLAUDE.md` antes de realizar cambios amplios o asistidos por IA.

@@ -1,57 +1,141 @@
 
-You are an expert in TypeScript, Angular, and scalable web application development. You write functional, maintainable, performant, and accessible code following Angular and TypeScript best practices.
+# CLAUDE.md
 
-## TypeScript Best Practices
+Esta guía describe el proyecto `contacts` para agentes que trabajen en el repositorio.
 
-- Use strict type checking
-- Prefer type inference when the type is obvious
-- Avoid the `any` type; use `unknown` when type is uncertain
+## Propósito del proyecto
 
-## Angular Best Practices
+Aplicación Angular 22 para consultar y administrar la agenda/contactos internos de Genia Care. Permite buscar personal por nombre, lugar o departamento, administrar líneas telefónicas y gestionar permisos por usuario. El frontend espera una API REST separada en `http://localhost:3000`.
 
-- Always use standalone components over NgModules
-- Must NOT set `standalone: true` inside Angular decorators. It's the default in Angular v20+.
-- Do NOT set `changeDetection: ChangeDetectionStrategy.OnPush` explicitly. `OnPush` is the default in Angular v22+.
-- Use signals for state management
-- Implement lazy loading for feature routes
-- Do NOT use the `@HostBinding` and `@HostListener` decorators. Put host bindings inside the `host` object of the `@Component` or `@Directive` decorator instead
-- Use `NgOptimizedImage` for all static images.
-  - `NgOptimizedImage` does not work for inline base64 images.
+## Stack y ejecución
 
-## Accessibility Requirements
+- Angular 22 con componentes standalone.
+- TypeScript 6 estricto.
+- RxJS 7.
+- Tailwind CSS 4 y DaisyUI 5.
+- Vitest para pruebas unitarias.
+- npm 11 como gestor de paquetes.
 
-- It MUST pass all AXE checks.
-- It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
+Comandos principales:
 
-### Components
+```bash
+npm install
+npm start
+npm run build
+npm test
+```
 
-- Keep components small and focused on a single responsibility
-- Use `input()` and `output()` functions instead of decorators
-- Use `computed()` for derived state
-- Prefer inline templates for small components
-- Prefer Signal Forms (`@angular/forms/signals`) for new forms. They are stable in Angular v22+ and provide signal-based state, type-safe field access, and schema-based validation
-- When not using Signal Forms, prefer Reactive forms instead of Template-driven ones
-- Do NOT use `ngClass`, use `class` bindings instead
-- Do NOT use `ngStyle`, use `style` bindings instead
-- When using external templates/styles, use paths relative to the component TS file.
+El servidor de desarrollo usa `http://localhost:4200/`.
 
-## State Management
+El repositorio no incluye el backend. Las llamadas HTTP requieren que una API REST esté disponible en `http://localhost:3000`.
 
-- Use signals for local component state
-- Use `computed()` for derived state
-- Keep state transformations pure and predictable
-- Do NOT use `mutate` on signals, use `update` or `set` instead
+## Arquitectura
 
-## Templates
+```text
+src/
+  main.ts                    Arranque de la aplicación
+  styles.css                 Tailwind y DaisyUI
+  app/
+    app.ts                   Componente raíz
+    app.routes.ts            Rutas públicas y carga lazy del área contacts
+    app.config.ts            Configuración HTTP/router
+    auth/                    Login, guards, interceptor y sesión
+    contacts/
+      contacts.routes.ts     Rutas protegidas por autenticación y permisos
+      components/            Componentes reutilizables del directorio
+      pages/                 Vistas de personal, lugares, departamentos y líneas
+    layouts/                 Layout con menú superior
+    Services/                Clientes HTTP (convención existente, carpeta con mayúscula S)
+    interface/               Contratos TypeScript de API
+    models/                  Modelos de dominio
+    shared/                  Componentes y páginas compartidas
+    utils/                   Utilidades de formularios
+public/                      Recursos estáticos
+```
 
-- Keep templates simple and avoid complex logic
-- Use native control flow (`@if`, `@for`, `@switch`) instead of `*ngIf`, `*ngFor`, `*ngSwitch`
-- Use the async pipe to handle observables
-- Do not assume globals like (`new Date()`) are available.
+## Flujo de navegación
 
-## Services
+- `/` muestra la página de inicio.
+- `/login` carga el inicio de sesión.
+- `/contacts/admin/by-staff` muestra personal por búsqueda.
+- `/contacts/admin/by-place` muestra personal por lugar.
+- `/contacts/admin/by-departments` muestra personal por departamento.
+- `/contacts/admin/by-company-line` muestra líneas de teléfono.
+- `/contacts/admin/by-create` permite crear empleados.
+- `/contacts/admin/by-create-line` permite crear líneas telefónicas.
+- `/contacts/admin/permissions` está reservado para administradores.
+- Las rutas antiguas bajo `/contacts/by-*` mantienen redirecciones de compatibilidad.
 
-- Design services around a single responsibility
-- Use the `providedIn: 'root'` option for singleton services
-- Prefer the `@Service` decorator over `@Injectable({providedIn: 'root'})` for new singleton services (Angular v22+)
-- Use the `inject()` function instead of constructor injection
+La capa de rutas usa carga lazy. Las rutas administrativas pasan primero por `authGuard` y luego por `permissionGuard` o `adminGuard`, según el permiso requerido.
+
+## Autenticación y permisos
+
+- El login se realiza mediante `POST /api/auth/login`.
+- El token JWT se guarda en `localStorage` con la clave `token`.
+- Los datos básicos del usuario se guardan en `localStorage` con la clave `user`.
+- `authInterceptor` agrega `Authorization: Bearer <token>` a las peticiones del backend.
+- Un 401 cierra la sesión y redirige a `/login`; un 403 queda disponible para que el componente lo trate.
+- `PermissionService` carga `GET /api/me/permissions`, conserva permisos efectivos en una señal y expone comprobaciones `has()`, `hasAny()` e `isAdmin`.
+- Las rutas declaran permisos en `data.permissions`.
+- Los componentes también deben ocultar acciones con `AuthService` o `PermissionService`; las guards protegen navegación, pero no sustituyen la validación visual ni la autorización del backend.
+
+Permisos usados actualmente:
+
+- `agenda.view`
+- `agenda.by-place`
+- `departments.view`
+- `phone-lines.view`
+- `phone-lines.create`
+- `employees.create`
+- `employees.update`
+- `employees.delete`
+- `employees.restore`
+- `employees.assign-role`
+
+## Servicios HTTP
+
+- `UsersService`: personal, lugares, departamentos y operaciones completas de contactos.
+- `DepartmentService`: consulta de departamentos.
+- `CompanyLineService`: consulta y administración de líneas telefónicas.
+- `PermissionService`: permisos propios, matriz de permisos y administración de usuarios.
+- `LocaleService`: configuración regional cuando exista integración activa.
+
+No hay una variable central de entorno para la URL del backend. Actualmente varios servicios usan URLs absolutas a `http://localhost:3000`. Al cambiar el backend o añadir configuración de despliegue, centraliza la base URL en lugar de extender las URLs repetidas.
+
+## Convenciones Angular y TypeScript
+
+- Usa componentes standalone; no agregues `standalone: true`.
+- Usa `input()` y `output()` en lugar de decoradores de entrada/salida.
+- Usa señales para estado local y `computed()` para valores derivados.
+- Usa `update()` o `set()` en señales; no uses `mutate()`.
+- Usa control flow nativo (`@if`, `@for`, `@switch`).
+- Para formularios nuevos usa Signal Forms o, si aún no están disponibles, Reactive Forms.
+- Usa `inject()` en lugar de constructor injection.
+- Usa tipos estrictos y evita `any`; usa `unknown` cuando no se conoce el valor.
+- Mantén los componentes enfocados en una responsabilidad.
+- Respeta las rutas existentes y sus permisos al añadir páginas.
+- Mantén las plantillas y estilos externos junto al componente, usando rutas relativas.
+
+## Accesibilidad y UI
+
+- Todas las vistas deben cumplir WCAG AA y pasar comprobaciones AXE.
+- Conserva estados de foco, contraste, etiquetas y atributos ARIA.
+- Usa Tailwind y DaisyUI siguiendo los patrones ya existentes.
+- Usa el control flow nativo y no `ngClass`/`ngStyle`.
+- Preferiblemente usa `NgOptimizedImage` para imágenes estáticas; no aplica a base64.
+
+## Pruebas
+
+Las pruebas usan el builder de unit tests de Angular con Vitest. Busca las colocadas junto al código:
+
+- `*.spec.ts` de componentes, guards y servicios.
+- `app.spec.ts` como prueba básica de arranque.
+
+Al modificar comportamiento agrega o actualiza la prueba mínima relacionada. Antes de finalizar una tarea ejecuta como mínimo:
+
+```bash
+npm test -- --watch=false
+npm run build
+```
+
+Si una prueba o build falla, reporta el error concreto sin asumir que la modificación está completa.
